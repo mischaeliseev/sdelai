@@ -24,7 +24,9 @@ jobs:
         run: |
           docker build -t sdelai-test .
           docker run -d --name smoke -p 127.0.0.1:31000:3000 -v smoke-data:/data sdelai-test
-          curl --retry 8 --retry-connrefused --retry-delay 1 -fsS http://127.0.0.1:31000/ | grep -q 'login.js'
+          trap 'docker logs smoke' ERR
+          curl --retry 12 --retry-all-errors --retry-delay 1 --max-time 5 -fsS http://127.0.0.1:31000/ -o /tmp/login.html
+          grep -q 'login.js' /tmp/login.html
           docker exec smoke node server.mjs invite > /dev/null
   publish:
     needs: test
