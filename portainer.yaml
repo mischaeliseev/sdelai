@@ -1,0 +1,14 @@
+services:
+  sdelai:
+    image: ghcr.io/mischaeliseev/sdelai:${SDELAI_TAG:-family}
+    restart: unless-stopped
+    volumes:
+      - tasks:/data
+    networks:
+      - proxy
+volumes:
+  tasks:
+networks:
+  proxy:
+    external: true
+    name: ${NPM_NETWORK:-sdelai-proxy}

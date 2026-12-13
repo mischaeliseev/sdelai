@@ -1,0 +1,56 @@
+name: Family image
+on:
+  push:
+    branches: [backend]
+permissions:
+  contents: read
+concurrency:
+  group: sdelai-family
+  cancel-in-progress: true
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+      - run: node --test server.test.mjs
+      - name: Check Portainer configuration
+        run: docker compose -f portainer.yaml config --quiet
+      - name: Check that the container serves the login page
+        run: |
+          docker build -t sdelai-test .
+          docker run -d --name smoke -p 127.0.0.1:31000:3000 -v smoke-data:/data sdelai-test
+          curl --retry 8 --retry-connrefused --retry-delay 1 -fsS http://127.0.0.1:31000/ | grep -q 'login.js'
+          docker exec smoke node server.mjs invite > /dev/null
+  publish:
+    needs: test
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: docker/setup-qemu-action@v4
+      - uses: docker/setup-buildx-action@v4
+      - uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - uses: docker/build-push-action@v7
+        with:
+          context: .
+          platforms: linux/amd64,linux/arm64
+          push: true
+          tags: |
+            ghcr.io/mischaeliseev/sdelai:family
+            ghcr.io/mischaeliseev/sdelai:sha-${{ github.sha }}
+          labels: |
+            org.opencontainers.image.source=https://github.com/mischaeliseev/sdelai
+            org.opencontainers.image.revision=${{ github.sha }}
