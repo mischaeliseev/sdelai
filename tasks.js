@@ -1,112 +1,157 @@
-const find = selector => document.querySelector(selector);
-const dialog = find('dialog');
-const form = find('form');
-const filters = [...document.querySelectorAll('[aria-pressed]')];
-const colors = {Работа:'#375ef3', Личное:'#f63719', Учёба:'#9863da', Дом:'#219960'};
-const key = 'poryadok.tasks.v1';
-let tasks = [
-  {title:'Подготовить презентацию', category:'Работа'},
-  {title:'Записаться на тренировку', category:'Личное'},
-  {title:'Разобраться с основами Git', category:'Учёба'},
-  {title:'Купить продукты на неделю', category:'Дом'},
-  {title:'Ответить на письма', category:'Работа', done:true},
-  {title:'Прочитать 20 страниц', category:'Личное', done:true}
-];
-let filter = 0;
-let editing = null;
+const list = document.querySelector('ul');
+const editor = document.querySelector('textarea');
+const mirror = document.querySelector('.mirror');
+const caret = document.querySelector('.caret');
+const marker = document.createElement('span');
+const storageKey = 'sdelai.tasks.v1';
+const tasks = [];
+const rows = new Map();
 
-try {
-  tasks = JSON.parse(localStorage.getItem(key)) ?? tasks;
-} catch {
-  find('#warning').hidden = false;
+function showDate() {
+  const date = new Date();
+  const label = date.toLocaleDateString('ru-RU', {
+    weekday: 'long', day: 'numeric', month: 'long'
+  });
+  document.querySelector('time').textContent = label[0].toUpperCase() + label.slice(1);
+  const tomorrow = new Date(date);
+  tomorrow.setHours(24, 0, 0, 0);
+  setTimeout(showDate, tomorrow - date);
 }
 
 function save() {
   try {
-    localStorage.setItem(key, JSON.stringify(tasks));
+    localStorage.setItem(storageKey, JSON.stringify(tasks));
   } catch {
-    find('#warning').hidden = false;
-  }
-  render();
-}
-
-function render() {
-  const done = tasks.filter(task => task.done).length;
-  const counts = [tasks.length, tasks.length - done, done];
-  find('output').textContent = done + ' из ' + tasks.length;
-  find('.track div').style.width = 100 * done / (tasks.length || 1) + '%';
-  filters.forEach((button, i) => {
-    button.setAttribute('aria-pressed', i === filter);
-    button.querySelector('span').textContent = counts[i];
-  });
-  const list = find('ul');
-  list.replaceChildren();
-  tasks.forEach((task, i) => {
-    if ((filter === 1 && task.done) || (filter === 2 && !task.done)) return;
-    const row = find('template').content.firstElementChild.cloneNode(true);
-    row.querySelector('small').textContent = String(i + 1).padStart(2,'0');
-    row.querySelector('b').textContent = task.title;
-    const check = row.querySelector('input');
-    check.checked = !!task.done;
-    check.onchange = () => {
-      task.done = check.checked;
-      save();
-      if (!filter) list.children[i].querySelector('input').focus({preventScroll:true});
-    };
-    const tag = row.querySelector('.tag');
-    tag.textContent = task.category;
-    tag.style.setProperty('--dot', colors[task.category]);
-    const edit = row.querySelector('button');
-    edit.setAttribute('aria-label','Изменить задачу «' + task.title + '»');
-    edit.onclick = () => openEditor(task);
-    list.append(row);
-  });
-  if (!counts[filter]) {
-    const message = document.createElement('p');
-    message.textContent = ['Добавьте первую задачу','Активных задач нет','Пока нет выполненных задач'][filter];
-    list.append(message);
+    document.querySelector('p').hidden = false;
   }
 }
 
-function openEditor(task) {
-  editing = task;
-  find('h2').textContent = task ? 'Изменить задачу' : 'Новая задача';
-  form.elements.task.value = task?.title ?? '';
-  form.elements.category.value = task?.category ?? 'Личное';
-  find('#remove').hidden = !task;
-  dialog.showModal();
+// A hidden copy of the input positions the wide caret even on wrapped lines.
+function positionCaret() {
+  const index = editor.selectionStart;
+  mirror.replaceChildren(editor.value.slice(0, index), marker, editor.value.slice(index), '\u200b');
+  caret.hidden = index !== editor.selectionEnd;
+  caret.style.left = marker.offsetLeft + 'px';
+  caret.style.top = Math.floor(marker.offsetTop / 52) * 52 + 'px';
 }
 
-filters.forEach((button, i) => button.onclick = () => {
-  filter = i;
-  render();
-});
-find('#add').onclick = () => openEditor(null);
-find('#cancel').onclick = () => dialog.close();
-find('#remove').onclick = () => {
-  if (!confirm('Удалить задачу «' + editing.title + '»?')) return;
-  tasks = tasks.filter(task => task !== editing);
-  dialog.close();
+function submit() {
+  const title = editor.value.trim();
+  editor.value = '';
+  positionCaret();
+  if (!title) return;
+  const task = {title, done: false};
+  tasks.push(task);
+  addRow(task);
   save();
-};
-form.onsubmit = event => {
+  editor.scrollIntoView({block: 'nearest'});
+}
+
+editor.addEventListener('keydown', event => {
+  if (event.key !== 'Enter' || event.isComposing) return;
   event.preventDefault();
-  const title = form.elements.task.value.trim();
-  if (!title) {
-    form.elements.task.value = '';
-    form.elements.task.reportValidity();
-    return;
+  submit();
+});
+editor.addEventListener('beforeinput', event => {
+  if (event.inputType === 'insertLineBreak') {
+    event.preventDefault();
+    submit();
   }
-  const category = form.elements.category.value;
-  if (editing) Object.assign(editing, {title, category});
-  else {
-    tasks.unshift({title, category});
-    filter = 0;
-  }
-  dialog.close();
-  save();
-};
+});
+editor.addEventListener('input', positionCaret);
+editor.addEventListener('focus', positionCaret);
+document.addEventListener('selectionchange', positionCaret);
+document.addEventListener('click', event => {
+  if (!event.target.closest('li, textarea') && getSelection().isCollapsed) editor.focus();
+});
+document.addEventListener('keydown', event => {
+  if (event.target !== editor && event.key.length === 1 && event.key !== ' ' &&
+      !event.ctrlKey && !event.altKey && !event.metaKey) editor.focus();
+});
 
-const date = new Date().toLocaleDateString('ru-RU', {weekday:'long',day:'numeric',month:'long'});
-find('time').textContent = date[0].toUpperCase() + date.slice(1);
-render();
+// Each visual line gets its own stroke, with 16 px before and 8 px after the text.
+function measure(row) {
+  const text = row.querySelector('span');
+  const layer = row.querySelector('.lines');
+  const rects = [...text.getClientRects()];
+  layer.replaceChildren();
+  let longest = 0;
+  for (const rect of rects) {
+    if (!rect.width) continue;
+    const line = document.createElement('i');
+    line.style.top = Math.floor((rect.top - row.getBoundingClientRect().top) / 52) * 52 + 25 + 'px';
+    line.style.width = Math.ceil(rect.width) + 24 + 'px';
+    layer.append(line);
+    longest = Math.max(longest, rect.width);
+  }
+  rows.set(row, longest + 24);
+}
+
+function addRow(task) {
+  const row = document.querySelector('template').content.firstElementChild.cloneNode(true);
+  const handle = row.querySelector('button');
+  row.querySelector('span').textContent = task.title;
+  list.append(row);
+  measure(row);
+
+  function reflect() {
+    row.classList.toggle('done', task.done);
+    handle.setAttribute('aria-pressed', String(task.done));
+    handle.setAttribute('aria-label', 'Выполнено — ' + task.title);
+  }
+  function toggle() {
+    task.done = !task.done;
+    reflect();
+    save();
+  }
+  reflect();
+
+  let drag = null;
+  handle.addEventListener('pointerdown', event => {
+    if (task.done || !event.isPrimary || event.button !== 0) return;
+    event.preventDefault();
+    handle.setPointerCapture(event.pointerId);
+    drag = {id: event.pointerId, start: event.clientX};
+    row.classList.add('drawing');
+    row.style.setProperty('--progress', 8 / rows.get(row));
+  });
+  handle.addEventListener('pointermove', event => {
+    if (drag?.id !== event.pointerId) return;
+    const distance = Math.max(0, event.clientX - drag.start);
+    row.style.setProperty('--progress', Math.min(1, (distance + 8) / rows.get(row)));
+  });
+  function finish(event) {
+    if (drag?.id !== event.pointerId) return;
+    const distance = event.clientX - drag.start;
+    drag = null;
+    row.classList.remove('drawing');
+    row.style.removeProperty('--progress');
+    if (event.type === 'pointerup' && distance >= Math.min(64, rows.get(row) / 2)) toggle();
+  }
+  for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) {
+    handle.addEventListener(type, finish);
+  }
+  // Pointer capture also generates a click after a drag. Only undo on a fresh press.
+  let undo = false;
+  handle.addEventListener('pointerdown', () => { undo = task.done; });
+  handle.addEventListener('click', event => {
+    if (!event.detail || (undo && task.done)) toggle();
+    undo = false;
+  });
+}
+
+showDate();
+try {
+  const saved = JSON.parse(localStorage.getItem(storageKey) || '[]');
+  for (const task of saved) {
+    if (typeof task?.title === 'string') tasks.push(task);
+  }
+} catch {
+  document.querySelector('p').hidden = false;
+}
+tasks.forEach(addRow);
+positionCaret();
+window.addEventListener('resize', () => {
+  positionCaret();
+  rows.forEach((width, row) => measure(row));
+});
