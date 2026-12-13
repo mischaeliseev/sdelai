@@ -77,7 +77,7 @@ button:focus-visible { outline: 2px solid #0057ff }
 .done.stretched i { transition: transform 390ms cubic-bezier(.22, 1.65, .42, 1) }
 .drawing { user-select: none }
 .drawing i { transition: none }
-.done button:is(:hover, :focus-visible) ~ .lines i { background: #505050 }
+.done.undo-preview .lines i { background: #505050 }
 @media (hover: none) {
   button::before { opacity: .2 }
 }

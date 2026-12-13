@@ -132,11 +132,18 @@ function addRow(task) {
     handle.setAttribute('aria-label', 'Выполнено — ' + task.title);
   }
   function toggle() {
+    row.classList.remove('undo-preview');
     task.done = !task.done;
     reflect();
     save();
   }
   reflect();
+
+  // Preview undo only when the pointer enters an already completed task's handle.
+  handle.addEventListener('pointerenter', event => {
+    if (task.done && event.pointerType !== 'touch') row.classList.add('undo-preview');
+  });
+  handle.addEventListener('pointerleave', () => row.classList.remove('undo-preview'));
 
   let drag = null;
   handle.addEventListener('pointerdown', event => {
