@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="ru">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Порядок — Мои задачи</title>
+<link rel="stylesheet" href="style.css">
+<body>
+<header>
+  <strong><svg width="32" height="32" viewBox="0 0 32 32" aria-hidden="true"><path fill="currentColor" d="M0 0h32v32H0z"/><path stroke="white" fill="none" stroke-width="4" d="m7 16 6 6L25 9"/></svg>Порядок</strong>
+  <time></time>
+</header>
+<main>
+  <section>
+    <h1>Задачи<svg viewBox="-50 -50 100 100" aria-hidden="true"><path stroke="currentColor" stroke-width="12" d="M0-50V50M-50 0H50M-25-43.3 25 43.3M-43.3-25 43.3 25M25-43.3-25 43.3M43.3-25-43.3 25"/></svg></h1>
+    <div class="progress"><div>Выполнено <output></output></div><div class="track"><div></div></div></div>
+  </section>
+  <nav aria-label="Фильтры задач">
+    <button aria-pressed="true">Все <span></span></button>
+    <button aria-pressed="false">Активные <span></span></button>
+    <button aria-pressed="false">Готовые <span></span></button>
+    <button class="primary" id="add"><span aria-hidden="true">＋</span> Новая задача</button>
+  </nav>
+  <ul></ul>
+  <p id="warning" hidden>Браузер не разрешил сохранять задачи. Изменения действуют до обновления страницы.</p>
+</main>
+<template>
+  <li>
+    <small></small>
+    <label><input type="checkbox"><b></b></label>
+    <span class="tag"></span>
+    <button class="edit"><svg width="24" height="6" aria-hidden="true"><circle cx="4" cy="3" r="2"/><circle cx="12" cy="3" r="2"/><circle cx="20" cy="3" r="2"/></svg></button>
+  </li>
+</template>
+<dialog>
+  <form>
+    <h2></h2>
+    <label>Название<input name="task" required maxlength="160" placeholder="Что нужно сделать?" autofocus></label>
+    <label>Категория<select name="category"><option>Работа</option><option>Личное</option><option>Учёба</option><option>Дом</option></select></label>
+    <footer><button type="button" id="remove">Удалить</button><button type="button" id="cancel">Отмена</button><button class="primary">Сохранить</button></footer>
+  </form>
+</dialog>
+<script src="tasks.js"></script>
+</body>
+</html>
