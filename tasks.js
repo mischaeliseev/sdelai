@@ -33,6 +33,7 @@ function positionCaret() {
   caret.hidden = index !== editor.selectionEnd;
   caret.style.left = marker.offsetLeft + 'px';
   caret.style.top = Math.floor(marker.offsetTop / 52) * 52 + 'px';
+  for (const animation of caret.getAnimations()) animation.currentTime = 0;
 }
 
 function submit() {
@@ -69,7 +70,7 @@ document.addEventListener('keydown', event => {
       !event.ctrlKey && !event.altKey && !event.metaKey) editor.focus();
 });
 
-// Each visual line gets its own stroke, with 16 px before and 8 px after the text.
+// Extend each visual line by 16 px at both ends.
 function measure(row) {
   const text = row.querySelector('span');
   const layer = row.querySelector('.lines');
@@ -80,11 +81,11 @@ function measure(row) {
     if (!rect.width) continue;
     const line = document.createElement('i');
     line.style.top = Math.floor((rect.top - row.getBoundingClientRect().top) / 52) * 52 + 25 + 'px';
-    line.style.width = Math.ceil(rect.width) + 24 + 'px';
+    line.style.width = rect.width + 32 + 'px';
     layer.append(line);
     longest = Math.max(longest, rect.width);
   }
-  rows.set(row, longest + 24);
+  rows.set(row, longest + 32);
 }
 
 function addRow(task) {
@@ -111,22 +112,34 @@ function addRow(task) {
     if (task.done || !event.isPrimary || event.button !== 0) return;
     event.preventDefault();
     handle.setPointerCapture(event.pointerId);
-    drag = {id: event.pointerId, start: event.clientX};
+    drag = {id: event.pointerId, start: event.clientX, moved: false};
+    row.classList.remove('stretched');
     row.classList.add('drawing');
-    row.style.setProperty('--progress', 8 / rows.get(row));
+    row.style.setProperty('--progress', 16 / rows.get(row));
   });
   handle.addEventListener('pointermove', event => {
     if (drag?.id !== event.pointerId) return;
-    const distance = Math.max(0, event.clientX - drag.start);
-    row.style.setProperty('--progress', Math.min(1, (distance + 8) / rows.get(row)));
+    const distance = event.clientX - drag.start;
+    if (Math.abs(distance) > 4) drag.moved = true;
+    const width = rows.get(row);
+    const length = Math.max(0, distance) + 16;
+    // Resistance grows as the stroke stretches past the end of the task.
+    const limit = Math.max(1, Math.min(60, document.documentElement.clientWidth -
+      row.getBoundingClientRect().left + 16 - width));
+    const extra = Math.max(0, length - width);
+    const stretch = limit * extra / (limit + extra);
+    row.style.setProperty('--progress', (Math.min(length, width) + stretch) / width);
   });
   function finish(event) {
     if (drag?.id !== event.pointerId) return;
     const distance = event.clientX - drag.start;
+    const click = !drag.moved && Math.abs(distance) <= 4;
+    const width = rows.get(row);
+    row.classList.toggle('stretched', distance + 16 > width);
     drag = null;
     row.classList.remove('drawing');
     row.style.removeProperty('--progress');
-    if (event.type === 'pointerup' && distance >= Math.min(64, rows.get(row) / 2)) toggle();
+    if (event.type === 'pointerup' && (click || distance >= Math.min(64, width / 2))) toggle();
   }
   for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) {
     handle.addEventListener(type, finish);
@@ -150,6 +163,7 @@ try {
   document.querySelector('p').hidden = false;
 }
 tasks.forEach(addRow);
+if (!tasks.length) editor.focus({preventScroll: true});
 positionCaret();
 window.addEventListener('resize', () => {
   positionCaret();
