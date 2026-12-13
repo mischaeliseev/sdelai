@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="ru">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Вход — Сделай</title>
+<link rel="stylesheet" href="style.css">
+<script defer src="login.js"></script>
+<main class="login">
+  <h1>Сделай</h1>
+  <form>
+    <label>Имя пользователя<input name="name" autocomplete="username" maxlength="48" required autofocus></label>
+    <label>Пароль<input name="password" type="password" autocomplete="current-password" minlength="12" maxlength="256" required></label>
+    <label hidden>Код приглашения<input name="invite" autocomplete="off"></label>
+    <button>Войти</button>
+    <button type="button">У меня есть приглашение</button>
+    <p role="alert"></p>
+  </form>
+</main>
+</html>

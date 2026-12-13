@@ -1,0 +1,14 @@
+services:
+  sdelai:
+    build: .
+    restart: unless-stopped
+    volumes:
+      - tasks:/data
+    networks:
+      - proxy
+volumes:
+  tasks:
+networks:
+  proxy:
+    external: true
+    name: ${NPM_NETWORK:-sdelai-proxy}

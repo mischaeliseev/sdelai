@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="ru">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Экспорт — Сделай</title>
+<link rel="stylesheet" href="style.css">
+<main class="login">
+  <h1>Сделай</h1>
+  <p id="count"></p>
+  <button hidden>Скачать задачи в JSON</button>
+</main>
+<script>
+  const count = document.querySelector('#count');
+  const button = document.querySelector('button');
+  try {
+    const tasks = JSON.parse(localStorage.getItem('sdelai.tasks.v1') || '[]');
+    count.textContent = 'Задач в этом браузере — ' + tasks.length;
+    button.hidden = !tasks.length;
+    button.onclick = () => {
+      const link = document.createElement('a');
+      link.href = URL.createObjectURL(new Blob([JSON.stringify(tasks)], {type:'application/json'}));
+      link.download = 'sdelai-tasks.json';
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(link.href), 5000);
+    };
+  } catch { count.textContent = 'Не удалось прочитать список.'; }
+</script>
+</html>

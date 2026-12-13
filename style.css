@@ -28,7 +28,7 @@ li { margin-bottom: 24px; min-height: 52px }
 li textarea:not(:focus) { opacity: 0 }
 li:has(textarea:focus) > span { visibility: hidden }
 .done textarea { display: none }
-button {
+li button {
   position: absolute;
   top: 7px;
   left: -32px;
@@ -40,7 +40,7 @@ button {
   cursor: pointer;
   touch-action: none;
 }
-button::before {
+li button::before {
   content: "";
   position: absolute;
   top: 18px;
@@ -53,7 +53,7 @@ button::before {
 }
 li:hover button::before { opacity: .2 }
 li button:is(:hover, :focus-visible)::before { opacity: 1; width: 16px }
-button:focus-visible { outline: 2px solid #0057ff }
+li button:focus-visible { outline: 2px solid #0057ff }
 .drawing button { cursor: grabbing }
 .done button::before, .drawing button::before { display: none }
 .lines {
@@ -120,3 +120,21 @@ textarea:focus + .caret[hidden] { display: none }
   time { margin-bottom: 48px }
   li { margin-bottom: 12px }
 }
+
+.login { max-width: 380px; margin: 8vh auto }
+.login h1 { margin: 0 0 48px; font-size: 64px; letter-spacing: -3px }
+.login form, aside { font: bold 15px/1.4 Arial,sans-serif }
+.login input {
+  display:block; width:100%; margin:6px 0 22px; padding:10px 0;
+  background:transparent; border:0; border-bottom:2px solid; font: bold 22px Arial;
+}
+.login button, aside button, aside label {
+  cursor:pointer; padding:0; border:0; background:none; color:#0057ff; font:inherit;
+}
+.login button:first-of-type {
+  width:100%; padding:14px; margin:4px 0 22px; background:#0057ff; color:white;
+}
+aside { float:right; font-size:13px; color:#777; display:flex; gap:14px; flex-wrap:wrap }
+aside span { max-width:160px; overflow:hidden; text-overflow:ellipsis }
+aside button:disabled { opacity:.5 }
+@media (max-width: 620px) { aside { float:none; margin-bottom:14px } }

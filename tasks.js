@@ -16,7 +16,8 @@ function showDate() {
   setTimeout(showDate, tomorrow - date);
 }
 
-function save() {
+function save(task, field) {
+  if (window.family) return family.save(task, field);
   try {
     localStorage.setItem(storageKey, JSON.stringify(tasks));
   } catch {
@@ -47,9 +48,10 @@ function submit() {
     return;
   }
   const task = {title, done: false};
+  if (window.family) task.id = crypto.randomUUID();
   tasks.push(task);
   addRow(task);
-  save();
+  save(task);
   editor.scrollIntoView({block: 'nearest'});
 }
 
@@ -76,7 +78,7 @@ document.addEventListener('focusin', positionCaret);
 document.addEventListener('pointerup', positionCaret);
 document.addEventListener('selectionchange', positionCaret);
 document.addEventListener('click', event => {
-  if (!event.target.closest('li, textarea') && getSelection().isCollapsed) editor.focus();
+  if (!event.target.closest('li, textarea, aside') && getSelection().isCollapsed) editor.focus();
 });
 document.addEventListener('keydown', event => {
   if (!(event.target instanceof HTMLTextAreaElement) && event.key.length === 1 && event.key !== ' ' &&
@@ -120,7 +122,7 @@ function addRow(task) {
     measure(row);
     if (changed) {
       reflect();
-      save();
+      save(task, 'title');
     }
   });
   list.append(row);
@@ -135,7 +137,7 @@ function addRow(task) {
     row.classList.remove('undo-preview');
     task.done = !task.done;
     reflect();
-    save();
+    save(task, 'done');
   }
   reflect();
 
@@ -193,17 +195,21 @@ function addRow(task) {
 }
 
 showDate();
-try {
-  const saved = JSON.parse(localStorage.getItem(storageKey) || '[]');
-  for (const task of saved) {
-    if (typeof task?.title === 'string') tasks.push(task);
+if (window.family) {
+  family.start();
+} else {
+  try {
+    const saved = JSON.parse(localStorage.getItem(storageKey) || '[]');
+    for (const task of saved) {
+      if (typeof task?.title === 'string') tasks.push(task);
+    }
+  } catch {
+    console.warn('Не удалось загрузить сохранённые задачи.');
   }
-} catch {
-  console.warn('Не удалось загрузить сохранённые задачи.');
+  tasks.forEach(addRow);
+  if (!tasks.length) editor.focus({preventScroll: true});
+  positionCaret();
 }
-tasks.forEach(addRow);
-if (!tasks.length) editor.focus({preventScroll: true});
-positionCaret();
 window.addEventListener('resize', () => {
   positionCaret();
   rows.forEach((width, row) => measure(row));
