@@ -1,7 +1,5 @@
 const list = document.querySelector('ul');
 const editor = document.querySelector('textarea');
-const mirror = document.querySelector('.mirror');
-const caret = document.querySelector('.caret');
 const marker = document.createElement('span');
 const storageKey = 'sdelai.tasks.v1';
 const tasks = [];
@@ -22,15 +20,19 @@ function save() {
   try {
     localStorage.setItem(storageKey, JSON.stringify(tasks));
   } catch {
-    document.querySelector('p').hidden = false;
+    console.warn('Список доступен только на этой странице.');
   }
 }
 
 // A hidden copy of the input positions the wide caret even on wrapped lines.
 function positionCaret() {
-  const index = editor.selectionStart;
-  mirror.replaceChildren(editor.value.slice(0, index), marker, editor.value.slice(index), '\u200b');
-  caret.hidden = index !== editor.selectionEnd;
+  const field = document.activeElement;
+  if (!(field instanceof HTMLTextAreaElement)) return;
+  const mirror = field.previousElementSibling;
+  const caret = field.nextElementSibling;
+  const index = field.selectionStart;
+  mirror.replaceChildren(field.value.slice(0, index), marker, field.value.slice(index), '\u200b');
+  caret.hidden = index !== field.selectionEnd;
   caret.style.left = marker.offsetLeft + 'px';
   caret.style.top = Math.floor(marker.offsetTop / 52) * 52 + 'px';
   for (const animation of caret.getAnimations()) animation.currentTime = 0;
@@ -40,7 +42,10 @@ function submit() {
   const title = editor.value.trim();
   editor.value = '';
   positionCaret();
-  if (!title) return;
+  if (!title) {
+    if (tasks.length) editor.blur();
+    return;
+  }
   const task = {title, done: false};
   tasks.push(task);
   addRow(task);
@@ -48,25 +53,33 @@ function submit() {
   editor.scrollIntoView({block: 'nearest'});
 }
 
-editor.addEventListener('keydown', event => {
-  if (event.key !== 'Enter' || event.isComposing) return;
+function accept(event) {
   event.preventDefault();
-  submit();
-});
-editor.addEventListener('beforeinput', event => {
-  if (event.inputType === 'insertLineBreak') {
-    event.preventDefault();
-    submit();
+  if (event.target === editor) submit();
+  else event.target.blur();
+}
+
+document.addEventListener('keydown', event => {
+  const field = event.target;
+  if (!(field instanceof HTMLTextAreaElement) || event.isComposing) return;
+  if (event.key === 'Enter') accept(event);
+  if (event.key === 'Escape' && field !== editor) {
+    field.value = field.defaultValue;
+    field.blur();
   }
 });
-editor.addEventListener('input', positionCaret);
-editor.addEventListener('focus', positionCaret);
+document.addEventListener('beforeinput', event => {
+  if (event.inputType === 'insertLineBreak' && !event.isComposing) accept(event);
+});
+document.addEventListener('input', positionCaret);
+document.addEventListener('focusin', positionCaret);
+document.addEventListener('pointerup', positionCaret);
 document.addEventListener('selectionchange', positionCaret);
 document.addEventListener('click', event => {
   if (!event.target.closest('li, textarea') && getSelection().isCollapsed) editor.focus();
 });
 document.addEventListener('keydown', event => {
-  if (event.target !== editor && event.key.length === 1 && event.key !== ' ' &&
+  if (!(event.target instanceof HTMLTextAreaElement) && event.key.length === 1 && event.key !== ' ' &&
       !event.ctrlKey && !event.altKey && !event.metaKey) editor.focus();
 });
 
@@ -91,7 +104,25 @@ function measure(row) {
 function addRow(task) {
   const row = document.querySelector('template').content.firstElementChild.cloneNode(true);
   const handle = row.querySelector('button');
-  row.querySelector('span').textContent = task.title;
+  const text = row.querySelector('span');
+  text.textContent = task.title;
+  const field = editor.cloneNode(false);
+  field.defaultValue = task.title;
+  field.value = task.title;
+  field.setAttribute('aria-label', 'Редактировать задачу');
+  text.after(field, editor.nextElementSibling.cloneNode(false));
+  field.addEventListener('blur', () => {
+    const title = field.value.trim() || task.title;
+    const changed = title !== task.title;
+    task.title = title;
+    text.textContent = title;
+    field.value = field.defaultValue = title;
+    measure(row);
+    if (changed) {
+      reflect();
+      save();
+    }
+  });
   list.append(row);
   measure(row);
 
@@ -111,6 +142,7 @@ function addRow(task) {
   handle.addEventListener('pointerdown', event => {
     if (task.done || !event.isPrimary || event.button !== 0) return;
     event.preventDefault();
+    if (document.activeElement instanceof HTMLTextAreaElement) document.activeElement.blur();
     handle.setPointerCapture(event.pointerId);
     drag = {id: event.pointerId, start: event.clientX, moved: false};
     row.classList.remove('stretched');
@@ -160,7 +192,7 @@ try {
     if (typeof task?.title === 'string') tasks.push(task);
   }
 } catch {
-  document.querySelector('p').hidden = false;
+  console.warn('Не удалось загрузить сохранённые задачи.');
 }
 tasks.forEach(addRow);
 if (!tasks.length) editor.focus({preventScroll: true});

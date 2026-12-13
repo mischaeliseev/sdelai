@@ -9,7 +9,7 @@ body {
   padding: 40px clamp(32px, 5.625vw, 72px) 80px;
 }
 main { max-width: 540px }
-time, p {
+time {
   display: block;
   font: bold 15px/17px Arial, sans-serif;
   color: rgb(22 22 21 / 50%);
@@ -18,13 +18,16 @@ time, p {
 time { margin-bottom: 72px }
 ul { list-style: none; padding: 0; margin: 0 }
 li, .editor { position: relative }
-li span, .mirror, textarea {
+li > span, .mirror, textarea {
   position: relative;
   top: 1px;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
-li { margin-bottom: 24px }
+li { margin-bottom: 24px; min-height: 52px }
+li textarea:not(:focus) { opacity: 0 }
+li:has(textarea:focus) > span { visibility: hidden }
+.done textarea { display: none }
 button {
   position: absolute;
   top: 7px;
@@ -58,7 +61,6 @@ button:focus-visible { outline: 2px solid #0057ff }
   inset: 0 auto 0 -16px;
   width: calc(100% + 32px);
   overflow: clip;
-
   pointer-events: none;
 }
 .drawing .lines, .done.stretched .lines { overflow-clip-margin: 60px }
